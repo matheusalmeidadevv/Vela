@@ -34,7 +34,7 @@ O projeto usa uma interface responsiva em HTML, CSS e JavaScript puro e uma API 
 ## Instalação
 
 ```bash
-git clone URL_DO_REPOSITORIO
+git clone https://github.com/matheusalmeidadevv/Vela.git
 cd Vela/backend
 npm install
 ```
