@@ -24,8 +24,8 @@
       <input id="em" type="email" placeholder="voce@email.com" />
       <label for="pw">Senha</label>
       <input id="pw" type="password" placeholder="••••••••" />
-      <button type="button" class="btn" id="btn-entrar" onclick="typeof entrarNoApp === 'function' && entrarNoApp()">Continuar</button>
-      <button type="button" class="btn sec" id="btn-google" onclick="typeof entrarNoApp === 'function' && entrarNoApp()">Entrar com o Google</button>
+      <button type="button" class="btn" id="btn-entrar">Continuar</button>
+      <button type="button" class="btn sec" id="btn-google">Entrar com o Google</button>
       <p class="mut" style="margin-top:14px;text-align:center">
         <a href="#" style="color:var(--ac)" id="al">Criar conta</a>
       </p>
@@ -114,7 +114,13 @@
         <h2 style="margin-bottom:6px">Semana</h2>
         <p class="mut" style="margin-bottom:14px">Toque num dia para ver as missões dele.</p>
         <div class="card"><div class="grid" id="cal"></div></div>
-        <div class="card"><h3 id="sdt" style="margin-bottom:6px">Dia</h3><div id="slist"></div></div>
+        <div class="card">
+          <h3 id="sdt" style="margin-bottom:6px">Dia</h3>
+          <div id="slist"></div>
+          <label for="s-habito">Adicionar missão neste dia</label>
+          <select id="s-habito"></select>
+          <button type="button" class="btn" id="btn-adicionar-missao">Adicionar missão</button>
+        </div>
         <div class="card"><h3>Objetivos da semana</h3><div id="metas"></div></div>
       </section>
 
@@ -171,10 +177,7 @@
       <div class="row"><h2 id="ft">Novo</h2><button type="button" class="btn-fechar" aria-label="Fechar" style="font-size:1.4rem">×</button></div>
     <label for="fn">Nome</label>
       <input id="fn" placeholder="Ex.: Estudar backend" />
-      <div class="row" style="gap:10px">
-        <div style="flex:1"><label for="f-ini">Início</label><input id="f-ini" type="time" value="08:00" /></div>
-        <div style="flex:1"><label for="f-fim">Fim</label><input id="f-fim" type="time" value="09:00" /></div>
-      </div>
+      <div><label for="f-ini">Horário preferido</label><input id="f-ini" type="time" value="08:00" /></div>
       <div id="fv">
         <label for="f-prio">Prioridade</label>
         <select id="f-prio"><option value="ALTA">Alta</option><option value="MEDIA">Média</option><option value="BAIXA">Baixa</option></select>
@@ -184,9 +187,10 @@
         </div>
         <label for="f-meta">Meta</label>
         <select id="f-meta"><option value="VEZES">3 vezes</option><option value="TEMPO">5 horas</option></select>
-        <label for="f-pq">Porquê (opcional)</label>
+        <label for="f-pq">Motivo (opcional)</label>
         <input id="f-pq" placeholder="Por que esse hábito importa para você?" />
       </div>
+      <div id="form-erros" class="mensagem-erro" role="alert"></div>
       <button type="button" class="btn" id="btn-salvar-form">Salvar</button>
     </div>
   </div>
@@ -227,6 +231,6 @@
     </div>
   </div>
 
-  <script src="./app.js"></script>
+  <script type="module" src="./app.js"></script>
 </body>
 </html>

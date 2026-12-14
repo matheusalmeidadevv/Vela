@@ -327,6 +327,21 @@ main {
   display: none !important;
 }
 
+.mensagem-erro,
+.mensagem-api {
+  color: var(--tx);
+  background: var(--bd);
+  border: 1px solid var(--r1);
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-top: 10px;
+  font-size: .9rem;
+}
+
+.mensagem-api {
+  margin: 10px 16px;
+}
+
 svg.chart {
   width: 100%;
   height: auto;
