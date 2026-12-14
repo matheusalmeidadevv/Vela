@@ -24,6 +24,12 @@ enum TipoMeta {
   TEMPO
 }
 
+enum TipoBloco {
+  ESSENCIAL
+  FIXO
+  VARIAVEL
+}
+
 enum StatusMissao {
   PENDENTE
   CONCLUIDA
@@ -40,6 +46,11 @@ model Habito {
   horarioPreferido String
   tipoMeta         TipoMeta
   valorMeta        Int
+  tipoBloco       TipoBloco   @default(VARIAVEL)
+  diasSemana      String?
+  horarioInicio   String?
+  horarioFim      String?
+  observacao      String?
   missoes          Missao[]
 }
 

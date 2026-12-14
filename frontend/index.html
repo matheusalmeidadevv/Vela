@@ -1,233 +1,223 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <meta charset="utf-8" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Vela</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Lora:wght@500;600&display=swap" />
-  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Lora:wght@500;600&display=swap">
+  <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
-  <section id="auth" class="auth">
-    <div class="top" style="justify-content:center;margin-bottom:8px">
-      <svg width="40" height="40" viewBox="0 0 40 40">
-        <rect width="40" height="40" rx="11" fill="#231910" />
-        <path d="M12 9l9 22" stroke="#E0A94A" stroke-width="3.5" stroke-linecap="round" />
-        <path d="M22 30c0-9 3-16 8-20 2 8-1 17-8 20z" fill="#E0A94A" />
-      </svg>
-      <h1>Vela</h1>
-    </div>
-    <p class="mut" style="text-align:center;margin-bottom:20px">Missões que se ajustam ao vento do seu dia.</p>
-    <div class="card">
-      <h2 id="at">Entrar</h2>
-      <label for="em">E-mail</label>
-      <input id="em" type="email" placeholder="voce@email.com" />
-      <label for="pw">Senha</label>
-      <input id="pw" type="password" placeholder="••••••••" />
-      <button type="button" class="btn" id="btn-entrar">Continuar</button>
-      <button type="button" class="btn sec" id="btn-google">Entrar com o Google</button>
-      <p class="mut" style="margin-top:14px;text-align:center">
-        <a href="#" style="color:var(--ac)" id="al">Criar conta</a>
-      </p>
-    </div>
-  </section>
-
-  <div class="app hide" id="app">
-    <nav>
-      <div class="logo">
-        <svg width="28" height="28" viewBox="0 0 40 40">
-          <path d="M12 9l9 22" stroke="#E0A94A" stroke-width="3.5" stroke-linecap="round" />
-          <path d="M22 30c0-9 3-16 8-20 2 8-1 17-8 20z" fill="#E0A94A" />
-        </svg>
-        Vela
-      </div>
-      <button type="button" class="tab on" data-p="hoje">
-        <svg viewBox="0 0 24 24"><path d="M12 3v14M12 3c4 3 6 7 6 12H12" /><path d="M4 20h16" /></svg>
-        Hoje
+  <div class="app">
+    <nav class="menu">
+      <a class="logo" href="#" data-page="hoje"><span class="logo-v">V</span><span>Vela</span></a>
+      <button type="button" class="tab on" data-page="hoje">Hoje</button>
+      <button type="button" class="tab" data-page="semana">Semana</button>
+      <button type="button" class="plus" id="btn-adicionar">
+        <span class="plus-icon">+</span><span class="plus-label">Adicionar</span>
       </button>
-      <button type="button" class="tab" data-p="semana">
-        <svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3" /><path d="M4 10h16M9 3v4M15 3v4" /></svg>
-        Semana
-      </button>
-      <button type="button" class="plus" id="btn-abrir-mais" aria-label="Adicionar">+</button>
-      <button type="button" class="tab" data-p="porques">
-        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 115 0c0 1.5-2.5 2-2.5 4M12 17v.1" /></svg>
-        Porquês
-      </button>
-      <button type="button" class="tab" data-p="evolucao">
-        <svg viewBox="0 0 24 24"><path d="M4 19l5-6 4 3 7-9" /><path d="M4 4v16h16" /></svg>
-        Evolução
-      </button>
-      <button type="button" class="sair" id="btn-sair">Sair</button>
+      <button type="button" class="tab" data-page="porque">Porquês</button>
+      <button type="button" class="tab" data-page="evolucao">Evolução</button>
     </nav>
 
     <main>
-      <div class="top">
-        <svg width="26" height="26" viewBox="0 0 40 40">
-          <path d="M12 9l9 22" stroke="#E0A94A" stroke-width="3.5" stroke-linecap="round" />
-          <path d="M22 30c0-9 3-16 8-20 2 8-1 17-8 20z" fill="#E0A94A" />
-        </svg>
-        <b>Vela</b>
-      </div>
+      <header class="top">
+        <a class="logo mobile-logo" href="#" data-page="hoje"><span class="logo-v">V</span><span>Vela</span></a>
+      </header>
+      <div id="mensagem" class="mensagem hide" role="alert"></div>
 
-      <!-- HOJE -->
-      <section id="p-hoje">
-        <div id="missao">
-          <p class="mut" id="data"></p>
-          <div class="card">
-            <span class="tag" id="mtag">Prioridade alta</span>
-            <h2 class="big" id="mtit"></h2>
-            <p class="mut" id="mdesc"></p>
-            <div class="row" style="margin-top:14px">
-              <span>Hoje</span>
-              <b id="mdur" style="color:var(--ac)"></b>
-            </div>
-            <button type="button" class="btn" id="btn-concluir">Concluir missão</button>
-            <button type="button" class="btn sec" id="btn-pular">Hoje não consigo</button>
+      <section id="page-hoje" class="page">
+        <p id="data-hoje" class="muted"></p>
+        <div class="row heading-row">
+          <h1>Hoje</h1>
+          <button type="button" class="btn sec sm" id="btn-ver-todas">Ver todas as missões</button>
+        </div>
+        <div class="chips" aria-label="Filtrar missões">
+          <button type="button" class="chip on" data-filter="todas">Todas</button>
+          <button type="button" class="chip" data-filter="alta">Alta prioridade</button>
+          <button type="button" class="chip" data-filter="blocos">Blocos</button>
+        </div>
+        <article id="card-missao" class="card hide">
+          <span class="tag">MISSÃO DO DIA</span>
+          <h2 id="missao-nome" class="missao-titulo"></h2>
+          <p id="missao-apoio" class="muted"></p>
+          <div class="row mission-info">
+            <span>Duração</span><b id="missao-duracao"></b>
           </div>
-          <div class="card">
+          <div class="row mission-info">
+            <span>Horário</span><b id="missao-horario"></b>
+          </div>
+          <button type="button" class="btn" id="btn-concluir">Concluir missão</button>
+          <button type="button" class="btn sec link-btn" id="btn-pular">Pular hoje</button>
+          <div class="progress-label"><span>Progresso de hoje</span><span id="progresso-texto"></span></div>
+          <div class="progress"><div id="progresso-barra"></div></div>
+        </article>
+        <div id="estado-sem-missoes" class="card hide">
+          <p id="estado-sem-missoes-texto"></p>
+          <button type="button" class="btn" id="btn-adicionar-sem-missoes">Adicionar atividade</button>
+        </div>
+      </section>
+
+      <section id="page-todas" class="page hide">
+        <button type="button" class="btn sec link-btn voltar" data-page="hoje">← Voltar para hoje</button>
+        <p id="todas-data" class="muted"></p>
+        <h1>Missões de hoje</h1>
+        <div id="lista-todas"></div>
+      </section>
+
+      <section id="page-semana" class="page hide semana-page">
+        <h1>Semana</h1>
+        <div class="semana-layout">
+          <div class="card calendario-card">
             <div class="row">
-              <span class="mut">Tempo livre hoje</span>
-              <b id="livre">3h 30min</b>
+              <button type="button" class="btn sec sm" id="mes-anterior" aria-label="Mês anterior">‹</button>
+              <h2 id="mes-titulo"></h2>
+              <button type="button" class="btn sec sm" id="mes-proximo" aria-label="Próximo mês">›</button>
             </div>
-            <div class="bar"><i id="barra-livre" style="width:35%"></i></div>
+            <div id="calendario" class="calendario"></div>
+            <h3 id="data-selecionada-titulo"></h3>
+            <div id="lista-dia"></div>
+            <p id="aviso-sem-habitos-missao" class="muted hide">
+              Cadastre uma atividade antes de adicionar uma missão.
+            </p>
+            <form id="form-missao">
+              <label for="habito-missao">Adicionar missão</label>
+              <select id="habito-missao" required></select>
+              <button type="submit" class="btn">Adicionar neste dia</button>
+            </form>
           </div>
-          <button type="button" class="btn sec" id="btn-ver-todas">Ver todas as missões de hoje</button>
-          <button type="button" class="btn sec" id="btn-add-horas">Adicionar horas</button>
-        </div>
-
-        <div id="semtempo" class="card hide">
-          <h2>Hoje não dá</h2>
-          <p class="mut" style="margin:8px 0">Não há tempo livre nem para os hábitos de prioridade alta. Descansa, tá tudo certo.</p>
-          <p>Próxima missão: <b style="color:var(--ac)" id="prox">Quinta · Estudar backend</b></p>
-          <button type="button" class="btn sec" id="btn-voltar-hoje">Voltar para hoje</button>
-        </div>
-
-        <div id="fim" class="card hide">
-          <h2>Missões concluídas</h2>
-          <p class="mut">Você aproveitou bem o vento de hoje.</p>
-        </div>
-      </section>
-
-      <!-- SEMANA -->
-      <section id="p-semana" class="hide">
-        <h2 style="margin-bottom:6px">Semana</h2>
-        <p class="mut" style="margin-bottom:14px">Toque num dia para ver as missões dele.</p>
-        <div class="card"><div class="grid" id="cal"></div></div>
-        <div class="card">
-          <h3 id="sdt" style="margin-bottom:6px">Dia</h3>
-          <div id="slist"></div>
-          <label for="s-habito">Adicionar missão neste dia</label>
-          <select id="s-habito"></select>
-          <button type="button" class="btn" id="btn-adicionar-missao">Adicionar missão</button>
-        </div>
-        <div class="card"><h3>Objetivos da semana</h3><div id="metas"></div></div>
-      </section>
-
-      <!-- PORQUÊS -->
-      <section id="p-porques" class="hide">
-        <h2 style="margin-bottom:6px">Os porquês</h2>
-        <p class="mut" style="margin-bottom:14px">Por que você faz cada um dos seus hábitos.</p>
-        <div id="pq"></div>
-      </section>
-
-      <!-- EVOLUÇÃO -->
-      <section id="p-evolucao" class="hide">
-        <h2 style="margin-bottom:14px">Evolução</h2>
-        <div class="card">
-          <p class="mut">Desempenho nas últimas 6 semanas</p>
-          <svg class="chart" viewBox="0 0 300 140" role="img" aria-label="Gráfico de desempenho semanal">
-            <g stroke="#3A2814"><path d="M20 20h270M20 60h270M20 100h270" /></g>
-            <polyline fill="none" stroke="#E0A94A" stroke-width="3" stroke-linejoin="round" points="30,90 80,70 130,80 180,45 230,55 280,30" />
-            <g fill="#E0A94A">
-              <circle cx="30" cy="90" r="4" /><circle cx="80" cy="70" r="4" /><circle cx="130" cy="80" r="4" />
-              <circle cx="180" cy="45" r="4" /><circle cx="230" cy="55" r="4" /><circle cx="280" cy="30" r="4" />
-            </g>
-            <g fill="#B07F55" font-size="10" text-anchor="middle">
-              <text x="30" y="130">S1</text><text x="80" y="130">S2</text><text x="130" y="130">S3</text>
-              <text x="180" y="130">S4</text><text x="230" y="130">S5</text><text x="280" y="130">S6</text>
-            </g>
-          </svg>
-        </div>
-        <div class="card" id="ia">
-          <span class="tag">Sugestão do Vela</span>
-          <p style="margin:10px 0">Você pulou <b>Ler 30 min</b> 3 quartas seguidas. Aconteceu algo nesse dia?</p>
-          <p class="mut">Sugestão: mover a leitura para a terça à noite.</p>
-          <div class="row" style="margin-top:12px;gap:10px">
-            <button type="button" class="btn sec sm" style="flex:1" id="btn-ia-recusar">Recusar</button>
-            <button type="button" class="btn sm" style="flex:1" id="btn-ia-aprovar">Aprovar</button>
+          <div class="card objetivos-card">
+            <h2>Objetivo da semana</h2>
+            <div id="objetivos-semana"></div>
           </div>
+        </div>
+      </section>
+
+      <section id="page-porque" class="page hide">
+        <h1>Os porquês</h1>
+        <div id="lista-porques"></div>
+      </section>
+
+      <section id="page-evolucao" class="page hide">
+        <h1>Evolução</h1>
+        <div class="card">
+          <h2>Missões concluídas por semana</h2>
+          <p class="muted">Últimas seis semanas</p>
+          <div id="grafico-semanas" class="grafico"></div>
+        </div>
+      </section>
+
+      <section id="page-formulario" class="page hide">
+        <button type="button" class="btn sec link-btn voltar" data-page="hoje">← Voltar</button>
+        <div class="card form-card">
+          <h1 id="titulo-formulario"></h1>
+          <form id="form-atividade">
+            <label for="nome">Nome</label>
+            <input id="nome" type="text" maxlength="100" required>
+            <p class="field-error" data-error="nome"></p>
+
+            <div id="campos-habito" class="hide">
+              <label for="motivo">Motivo</label>
+              <input id="motivo" type="text">
+              <p class="field-error" data-error="motivo"></p>
+              <label for="prioridade">Prioridade</label>
+              <select id="prioridade">
+                <option value="ALTA">Alta</option>
+                <option value="MEDIA">Média</option>
+                <option value="BAIXA">Baixa</option>
+              </select>
+              <label for="duracao-normal">Duração normal (minutos)</label>
+              <input id="duracao-normal" type="number" min="1" value="30">
+              <p class="field-error" data-error="duracaoNormal"></p>
+              <label for="duracao-minima">Duração mínima (minutos)</label>
+              <input id="duracao-minima" type="number" min="1" value="15">
+              <p class="field-error" data-error="duracaoMinima"></p>
+              <label for="horario-preferido">Horário preferido</label>
+              <input id="horario-preferido" type="time" value="09:00">
+              <p class="field-error" data-error="horarioPreferido"></p>
+              <label for="tipo-meta">Tipo de meta semanal</label>
+              <select id="tipo-meta">
+                <option value="VEZES">Vezes</option>
+                <option value="TEMPO">Tempo</option>
+              </select>
+              <label id="label-valor-meta" for="valor-meta">Valor da meta semanal</label>
+              <input id="valor-meta" type="number" min="1" value="3">
+              <p class="field-error" data-error="valorMeta"></p>
+            </div>
+
+            <div id="campos-bloco" class="hide">
+              <label>Dias da semana</label>
+              <div id="dias-semana" class="dias-semana"></div>
+              <p class="field-error" data-error="diasSemana"></p>
+              <label for="horario-inicio">Início</label>
+              <input id="horario-inicio" type="time">
+              <p class="field-error" data-error="horarioInicio"></p>
+              <label for="horario-fim">Fim</label>
+              <input id="horario-fim" type="time">
+              <p class="field-error" data-error="horarioFim"></p>
+            </div>
+
+            <div id="campo-observacao" class="hide">
+              <label for="observacao">Observação do bloco</label>
+              <input id="observacao" type="text">
+              <p class="field-error" data-error="observacao"></p>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" id="btn-salvar" class="btn"></button>
+              <button type="button" id="btn-excluir-atividade" class="btn sec hide">Excluir</button>
+            </div>
+          </form>
         </div>
       </section>
     </main>
   </div>
 
-  <!-- MODAIS -->
-  <div class="modal" id="mMais">
-    <div class="box">
-      <div class="row"><h2>Adicionar</h2><button type="button" class="btn-fechar" aria-label="Fechar" style="font-size:1.4rem">×</button></div>
-      <button type="button" class="opt" data-tipo="Essencial"><b>Essencial</b><br><span class="mut">Sono, refeições. Bloqueia o tempo, sem meta.</span></button>
-      <button type="button" class="opt" data-tipo="Fixo"><b>Fixo</b><br><span class="mut">Trabalho, aulas. Horário que não muda.</span></button>
-      <button type="button" class="opt" data-tipo="Variável"><b>Variável</b><br><span class="mut">Hábito que se encaixa no tempo livre.</span></button>
-    </div>
-  </div>
-
-  <div class="modal" id="mForm">
-    <div class="box">
-      <div class="row"><h2 id="ft">Novo</h2><button type="button" class="btn-fechar" aria-label="Fechar" style="font-size:1.4rem">×</button></div>
-    <label for="fn">Nome</label>
-      <input id="fn" placeholder="Ex.: Estudar backend" />
-      <div><label for="f-ini">Horário preferido</label><input id="f-ini" type="time" value="08:00" /></div>
-      <div id="fv">
-        <label for="f-prio">Prioridade</label>
-        <select id="f-prio"><option value="ALTA">Alta</option><option value="MEDIA">Média</option><option value="BAIXA">Baixa</option></select>
-        <div class="row" style="gap:10px">
-          <div style="flex:1"><label for="f-dur">Duração normal (min)</label><input id="f-dur" type="number" value="60" min="1" /></div>
-          <div style="flex:1"><label for="f-min">Duração mínima (min)</label><input id="f-min" type="number" value="20" min="1" /></div>
-        </div>
-        <label for="f-meta">Meta</label>
-        <select id="f-meta"><option value="VEZES">3 vezes</option><option value="TEMPO">5 horas</option></select>
-        <label for="f-pq">Motivo (opcional)</label>
-        <input id="f-pq" placeholder="Por que esse hábito importa para você?" />
+  <div id="modal-adicionar" class="modal">
+    <div class="modal-box">
+      <div class="row">
+        <h2>O que você quer adicionar?</h2>
+        <button type="button" class="close" data-close="modal-adicionar" aria-label="Fechar">×</button>
       </div>
-      <div id="form-erros" class="mensagem-erro" role="alert"></div>
-      <button type="button" class="btn" id="btn-salvar-form">Salvar</button>
+      <button type="button" class="option" data-create="VARIAVEL">Hábito</button>
+      <button type="button" class="option" data-create="FIXO">Bloco fixo</button>
+      <button type="button" class="option" data-create="ESSENCIAL">Bloco essencial</button>
     </div>
   </div>
 
-  <div class="modal" id="mTodas">
-    <div class="box">
-      <div class="row"><h2>Missões de hoje</h2><button type="button" class="btn-fechar" aria-label="Fechar" style="font-size:1.4rem">×</button></div>
-      <div id="tl"></div>
+  <div id="modal-detalhe" class="modal">
+    <div class="modal-box">
+      <div class="row">
+        <h2 id="detalhe-titulo"></h2>
+        <button type="button" class="close" data-close="modal-detalhe" aria-label="Fechar">×</button>
+      </div>
+      <p id="detalhe-tipo" class="tag"></p>
+      <p id="detalhe-horario" class="muted"></p>
+      <p id="detalhe-duracao" class="muted"></p>
+      <p id="detalhe-motivo"></p>
+      <button type="button" id="btn-excluir-missao" class="btn sec">Excluir missão</button>
     </div>
   </div>
 
-  <div class="modal" id="mHoras">
-    <div class="box">
-      <div class="row"><h2>Adicionar horas</h2><button type="button" class="btn-fechar" aria-label="Fechar" style="font-size:1.4rem">×</button></div>
-      <p class="mut" style="margin-top:6px">O trabalho vai durar mais hoje? Informe quanto.</p>
-      <label for="hx">Horas a mais</label>
-      <select id="hx"><option value="1">1 hora</option><option value="2">2 horas</option><option value="3">3 horas</option></select>
-      <button type="button" class="btn" id="btn-confirmar-horas">Confirmar</button>
-    </div>
-  </div>
-
-  <div class="modal" id="mExc">
-    <div class="box">
-      <h2>Excluir?</h2>
-      <p class="mut" style="margin:8px 0">Isso vale a partir de amanhã. O histórico fica guardado.</p>
-      <div class="row" style="gap:10px">
-        <button type="button" class="btn sec btn-fechar">Cancelar</button>
-        <button type="button" class="btn" id="btn-confirmar-exc">Excluir</button>
+  <div id="modal-confirmacao" class="modal">
+    <div class="modal-box">
+      <h2 id="confirmacao-titulo"></h2>
+      <p id="confirmacao-texto" class="muted"></p>
+      <div class="row">
+        <button type="button" id="btn-cancelar-confirmacao" class="btn sec">Cancelar</button>
+        <button type="button" id="btn-confirmar-exclusao" class="btn">Excluir</button>
       </div>
     </div>
   </div>
 
-  <div class="modal" id="mOk">
-    <div class="box" style="text-align:center">
-      <h2 id="okt">Pronto</h2>
-      <p class="mut" id="okp" style="margin:8px 0"></p>
-      <button type="button" class="btn btn-fechar">Ok</button>
+  <div id="modal-aviso" class="modal">
+    <div class="modal-box">
+      <div class="row">
+        <h2 id="aviso-titulo"></h2>
+        <button type="button" class="close" data-close="modal-aviso" aria-label="Fechar">×</button>
+      </div>
+      <p id="aviso-texto"></p>
+      <button type="button" id="btn-voltar-hoje" class="btn">Voltar para Hoje</button>
     </div>
   </div>
 

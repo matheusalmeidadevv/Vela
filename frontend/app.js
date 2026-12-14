@@ -1,779 +1,868 @@
 import { apiFetch } from "./js/api.js";
 
 let habitos = [];
+let missoes = [];
 let missoesHoje = [];
-let missoesDia = [];
-let habitoEditandoId = null;
-let habitoExcluindoId = null;
-let diaSelecionado = new Date().getDate();
-let tipoCadastroAtual = "Variável";
-let modoAuth = "login";
-let horasExtras = 0;
+let missoesDoDia = [];
+let tipoFormulario = "VARIAVEL";
+let habitoEditando = null;
+let missaoDetalhe = null;
+let exclusao = null;
+let filtroAtual = "todas";
+let dataSelecionada = "";
+let mesAtual = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+let diasSelecionados = [];
 
 const diasSemana = ["D", "S", "T", "Q", "Q", "S", "S"];
 
-function $(id) {
-  return document.getElementById(id);
+function selecionar(seletor) {
+  return document.querySelector(seletor);
 }
 
-// Monta AAAA-MM-DD no horário local; não usa UTC para não mudar o dia.
+function atualizarRotuloMeta() {
+  selecionar("#label-valor-meta").textContent =
+    selecionar("#tipo-meta").value === "TEMPO"
+      ? "Meta semanal (minutos)"
+      : "Meta semanal (vezes)";
+}
+
+function limpar(elemento) {
+  elemento.textContent = "";
+}
+
+// O formato sueco mantém a data local como AAAA-MM-DD.
 function dataLocal(data) {
-  const ano = data.getFullYear();
-  const mes = data.getMonth() + 1;
-  const dia = data.getDate();
-  let mesTexto = String(mes);
-  let diaTexto = String(dia);
-  if (mes < 10) mesTexto = "0" + mes;
-  if (dia < 10) diaTexto = "0" + dia;
-  return ano + "-" + mesTexto + "-" + diaTexto;
+  return data.toLocaleDateString("sv-SE");
 }
 
-function fecharModais() {
-  document.querySelectorAll(".modal").forEach((modal) => {
-    modal.classList.remove("on");
-  });
+function mostrarMensagem(texto, erro) {
+  const caixa = selecionar("#mensagem");
+  caixa.textContent = texto;
+  caixa.classList.remove("hide");
+  caixa.classList.toggle("erro", Boolean(erro));
+}
+
+function limparMensagem() {
+  const caixa = selecionar("#mensagem");
+  limpar(caixa);
+  caixa.classList.add("hide");
+  caixa.classList.remove("erro");
 }
 
 function abrirModal(id) {
-  fecharModais();
-  const elemento = $(id);
-  if (elemento) elemento.classList.add("on");
-  if (id === "mTodas") renderListaTodas();
+  selecionar("#" + id).classList.add("on");
 }
 
-function mostrarAviso(titulo, mensagem) {
-  fecharModais();
-  if ($("okt")) $("okt").textContent = titulo;
-  if ($("okp")) $("okp").textContent = mensagem;
-  if ($("mOk")) $("mOk").classList.add("on");
+function fecharModal(id) {
+  selecionar("#" + id).classList.remove("on");
 }
 
-function mostrarErroApi(erro) {
-  let mensagem = erro.message || "Não foi possível conectar à API.";
-  const detalhes = erro.detalhes || [];
-  if (detalhes.length > 0) {
-    const textos = detalhes.map((item) => item.campo + ": " + item.mensagem);
-    mensagem = mensagem + " " + textos.join(". ");
-  }
-  mostrarAviso("Erro na API", mensagem);
+function mostrarAviso(titulo, texto, voltarPara) {
+  selecionar("#aviso-titulo").textContent = titulo;
+  selecionar("#aviso-texto").textContent = texto;
+  selecionar("#btn-voltar-hoje").dataset.page = voltarPara || "hoje";
+  abrirModal("modal-aviso");
 }
 
-function mostrarErrosFormulario(erro) {
-  const elemento = $("form-erros");
-  if (!elemento) return;
-  elemento.replaceChildren();
+function exibirErrosFormulario(erro) {
+  document.querySelectorAll("[data-error]").forEach(function (campo) {
+    limpar(campo);
+  });
 
   const detalhes = erro.detalhes || [];
   if (detalhes.length === 0) {
-    const paragrafo = document.createElement("p");
-    paragrafo.textContent = erro.message || "Não foi possível conectar à API.";
-    elemento.appendChild(paragrafo);
+    mostrarMensagem(erro.message, true);
     return;
   }
 
-  detalhes.forEach((item) => {
-    const paragrafo = document.createElement("p");
-    paragrafo.textContent = item.campo + ": " + item.mensagem;
-    elemento.appendChild(paragrafo);
+  detalhes.forEach(function (detalhe) {
+    const campo = selecionar('[data-error="' + detalhe.campo + '"]');
+    if (campo) {
+      campo.textContent = detalhe.mensagem;
+    } else {
+      mostrarMensagem(detalhe.mensagem, true);
+    }
   });
 }
 
-async function carregarHabitos() {
-  try {
-    const lista = await apiFetch("GET", "/habitos");
-    habitos = Array.isArray(lista) ? lista : [];
-  } catch (erro) {
-    habitos = [];
-    mostrarErroApi(erro);
+async function carregarDados() {
+  const hoje = dataLocal(new Date());
+  habitos = await apiFetch("GET", "/habitos");
+  missoes = await apiFetch("GET", "/missoes");
+  missoesHoje = await apiFetch("GET", "/missoes?data=" + hoje);
+  missoesDoDia = dataSelecionada === hoje
+    ? missoesHoje
+    : await apiFetch("GET", "/missoes?data=" + dataSelecionada);
+  if (!Array.isArray(habitos)) habitos = [];
+  if (!Array.isArray(missoes)) missoes = [];
+  if (!Array.isArray(missoesHoje)) missoesHoje = [];
+  if (!Array.isArray(missoesDoDia)) missoesDoDia = [];
+  atualizarTelas();
+}
+
+function atualizarTelas() {
+  missoesDoDia = missoesDoDia.filter(function (missao) {
+    return missao.data === dataSelecionada;
+  });
+  renderizarHoje();
+  renderizarTodas();
+  renderizarCalendario();
+  renderizarMissoesDoDia();
+  renderizarObjetivos();
+  renderizarPorques();
+  renderizarEvolucao();
+  preencherHabitosMissao();
+}
+
+function missaoVisivel(missao) {
+  if (filtroAtual === "alta") {
+    return missao.habito && missao.habito.prioridade === "ALTA";
   }
-  renderTodasTelas();
-}
-
-async function carregarMissoesHoje() {
-  try {
-    const hoje = dataLocal(new Date());
-    const lista = await apiFetch("GET", "/missoes?data=" + hoje);
-    missoesHoje = Array.isArray(lista) ? lista : [];
-  } catch (erro) {
-    missoesHoje = [];
-    mostrarErroApi(erro);
+  if (filtroAtual === "blocos") {
+    return missao.habito && missao.habito.tipoBloco !== "VARIAVEL";
   }
-  renderHoje();
-  renderListaTodas();
+  return true;
 }
 
-async function entrarNoApp() {
-  const auth = $("auth");
-  const app = $("app");
-  if (auth) auth.classList.add("hide");
-  if (app) app.classList.remove("hide");
-  await carregarHabitos();
-  await carregarMissoesHoje();
-  irParaPagina("hoje");
-  renderSemana();
-  renderPorques();
-}
-
-function sairDoApp() {
-  const auth = $("auth");
-  const app = $("app");
-  if (app) app.classList.add("hide");
-  if (auth) auth.classList.remove("hide");
-}
-
-function irParaPagina(pagina) {
-  ["hoje", "semana", "porques", "evolucao"].forEach((chave) => {
-    const secao = $("p-" + chave);
-    if (secao) secao.classList.toggle("hide", chave !== pagina);
+function renderizarHoje() {
+  selecionar("#data-hoje").textContent = new Date().toLocaleDateString("pt-BR", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
   });
 
-  document.querySelectorAll(".tab").forEach((aba) => {
-    aba.classList.toggle("on", aba.dataset.p === pagina);
+  const lista = missoesHoje.filter(missaoVisivel);
+  const atual = lista.find(function (missao) {
+    return missao.status === "PENDENTE";
   });
+  const card = selecionar("#card-missao");
+  const vazio = selecionar("#estado-sem-missoes");
+
+  if (missoesHoje.length === 0 || lista.length === 0) {
+    card.classList.add("hide");
+    vazio.classList.remove("hide");
+    selecionar("#estado-sem-missoes-texto").textContent = missoesHoje.length === 0
+      ? "Hoje está livre. Adicione uma atividade para começar."
+      : "Nenhuma missão corresponde a este filtro.";
+    return;
+  }
+
+  vazio.classList.add("hide");
+  card.classList.remove("hide");
+
+  if (atual) {
+    selecionar("#missao-nome").textContent = atual.habito.nome;
+    selecionar("#missao-apoio").textContent = atual.habito.motivo || atual.habito.observacao || "";
+    selecionar("#missao-duracao").textContent = atual.habito.duracaoNormal + " min";
+    selecionar("#missao-horario").textContent =
+      atual.habito.horarioInicio || atual.habito.horarioPreferido || "Sem horário";
+    selecionar("#btn-concluir").classList.remove("hide");
+    selecionar("#btn-pular").classList.remove("hide");
+    selecionar("#btn-concluir").onclick = function () {
+      atualizarStatus(atual.id, "CONCLUIDA");
+    };
+    selecionar("#btn-pular").onclick = function () {
+      atualizarStatus(atual.id, "PULADA");
+    };
+  } else {
+    selecionar("#missao-nome").textContent = "Tudo feito!";
+    selecionar("#missao-apoio").textContent = "Você concluiu ou pulou todas as missões deste filtro.";
+    selecionar("#missao-duracao").textContent = "—";
+    selecionar("#missao-horario").textContent = "—";
+    selecionar("#btn-concluir").classList.add("hide");
+    selecionar("#btn-pular").classList.add("hide");
+  }
+
+  const concluidas = lista.filter(function (missao) {
+    return missao.status === "CONCLUIDA";
+  }).length;
+  selecionar("#progresso-texto").textContent = concluidas + " de " + lista.length;
+  selecionar("#progresso-barra").style.width = Math.round((concluidas / lista.length) * 100) + "%";
+}
+
+function criarLinhaMissao(missao) {
+  const linha = document.createElement("article");
+  linha.className = "mission-row";
+  linha.addEventListener("click", function () {
+    abrirDetalheMissao(missao);
+  });
+
+  const ponto = document.createElement("span");
+  ponto.className = "status-dot";
+  if (missao.status === "CONCLUIDA") ponto.classList.add("concluida");
+  if (missao.status === "PULADA") ponto.classList.add("pulada");
+
+  const conteudo = document.createElement("button");
+  conteudo.type = "button";
+  conteudo.className = "mission-row-main";
+  const nome = document.createElement("strong");
+  nome.textContent = missao.habito ? missao.habito.nome : "Atividade removida";
+  const detalhe = document.createElement("span");
+  const horario = missao.habito
+    ? missao.habito.horarioInicio || missao.habito.horarioPreferido || "Sem horário"
+    : "Sem horário";
+  const duracao = missao.habito ? missao.habito.duracaoNormal : 0;
+  detalhe.textContent = horario + " · " + duracao + " min · " + missao.status;
+  conteudo.appendChild(nome);
+  conteudo.appendChild(detalhe);
+
+  linha.appendChild(ponto);
+  linha.appendChild(conteudo);
+  return linha;
+}
+
+function renderizarTodas() {
+  const lista = selecionar("#lista-todas");
+  limpar(lista);
+  selecionar("#todas-data").textContent = new Date().toLocaleDateString("pt-BR");
+
+  if (missoesHoje.length === 0) {
+    const vazio = document.createElement("p");
+    vazio.className = "muted";
+    vazio.textContent = "Não há missões para hoje.";
+    lista.appendChild(vazio);
+    return;
+  }
+
+  missoesHoje.forEach(function (missao) {
+    lista.appendChild(criarLinhaMissao(missao));
+  });
+}
+
+function abrirDetalheMissao(missao) {
+  missaoDetalhe = missao;
+  selecionar("#detalhe-titulo").textContent = missao.habito ? missao.habito.nome : "Atividade";
+  selecionar("#detalhe-tipo").textContent = missao.habito ? nomeTipo(missao.habito.tipoBloco) : "";
+  selecionar("#detalhe-horario").textContent = "Horário: " +
+    (missao.habito ? missao.habito.horarioInicio || missao.habito.horarioPreferido || "Sem horário" : "Sem horário");
+  selecionar("#detalhe-duracao").textContent = "Duração: " +
+    (missao.habito ? missao.habito.duracaoNormal : 0) + " minutos";
+  selecionar("#detalhe-motivo").textContent = missao.habito
+    ? missao.habito.motivo || missao.habito.observacao || ""
+    : "";
+  abrirModal("modal-detalhe");
+}
+
+function nomeTipo(tipo) {
+  if (tipo === "FIXO") return "Bloco fixo";
+  if (tipo === "ESSENCIAL") return "Bloco essencial";
+  return "Hábito";
+}
+
+function mostrarTela(nome) {
+  document.querySelectorAll(".page").forEach(function (pagina) {
+    pagina.classList.toggle("hide", pagina.id !== "page-" + nome);
+  });
+  document.querySelectorAll(".tab").forEach(function (botao) {
+    botao.classList.toggle("on", botao.dataset.page === nome);
+  });
+  if (nome === "todas") renderizarTodas();
+  if (nome === "semana") {
+    renderizarCalendario();
+    renderizarMissoesDoDia();
+  }
+  if (nome === "porque") renderizarPorques();
+  if (nome === "evolucao") renderizarEvolucao();
   window.scrollTo(0, 0);
 }
 
-function atualizarTempoLivre() {
-  const minutosRestantes = Math.max(0, 210 - horasExtras * 60);
-  const horas = Math.floor(minutosRestantes / 60);
-  const minutos = minutosRestantes % 60;
-  if ($("livre")) $("livre").textContent = minutos > 0 ? horas + "h " + minutos + "min" : horas + "h";
-  if ($("barra-livre")) {
-    const percentual = Math.min(100, Math.round((minutosRestantes / 210) * 35));
-    $("barra-livre").style.width = percentual + "%";
-  }
+function mostrarOpcoesAdicionar() {
+  abrirModal("modal-adicionar");
 }
 
-function renderHoje() {
-  const agora = new Date();
-  if ($("data")) {
-    $("data").textContent = agora.toLocaleDateString("pt-BR", {
-      weekday: "long",
-      day: "numeric",
-      month: "long",
-    });
-  }
-  atualizarTempoLivre();
+function mostrarFormulario(tipo, habito) {
+  tipoFormulario = tipo;
+  habitoEditando = habito || null;
+  mostrarTela("formulario");
+  selecionar("#titulo-formulario").textContent = habito ? "Editar " + nomeTipo(tipo).toLowerCase() : tituloTipo(tipo);
+  selecionar("#btn-salvar").textContent = habito ? "Salvar alterações" : textoBotaoSalvar(tipo);
+  selecionar("#btn-excluir-atividade").classList.toggle("hide", !habito);
+  selecionar("#campos-habito").classList.toggle("hide", tipo !== "VARIAVEL");
+  selecionar("#campos-bloco").classList.toggle("hide", tipo === "VARIAVEL");
+  selecionar("#campo-observacao").classList.toggle("hide", tipo !== "FIXO");
+  limparErros();
+  limparMensagem();
+  renderizarDias();
 
-  const atual = missoesHoje.find((missao) => missao.status === "PENDENTE");
+  const form = selecionar("#form-atividade");
+  form.reset();
+  selecionar("#nome").value = habito ? habito.nome : "";
 
-  if ($("missao")) $("missao").classList.toggle("hide", !atual);
-  if ($("fim")) $("fim").classList.toggle("hide", Boolean(atual));
-
-  if (atual && atual.habito) {
-    if ($("mtit")) $("mtit").textContent = atual.habito.nome;
-    if ($("mtag")) {
-      $("mtag").textContent = "Prioridade " + String(atual.habito.prioridade || "MEDIA").toLowerCase();
-    }
-    if ($("mdesc")) {
-      const motivo = atual.habito.motivo ? atual.habito.motivo + " " : "";
-      $("mdesc").textContent = motivo + "Horário preferido: " + (atual.habito.horarioPreferido || "09:00") + ".";
-    }
-    if ($("mdur")) $("mdur").textContent = (atual.habito.duracaoNormal || 30) + " min";
+  if (tipo === "VARIAVEL") {
+    selecionar("#motivo").value = habito ? habito.motivo || "" : "";
+    selecionar("#prioridade").value = habito ? habito.prioridade : "MEDIA";
+    selecionar("#duracao-normal").value = habito ? habito.duracaoNormal : 30;
+    selecionar("#duracao-minima").value = habito ? habito.duracaoMinima : 15;
+    selecionar("#horario-preferido").value = habito ? habito.horarioPreferido : "09:00";
+    selecionar("#tipo-meta").value = habito ? habito.tipoMeta : "VEZES";
+    selecionar("#valor-meta").value = habito ? habito.valorMeta : 3;
+    atualizarRotuloMeta();
+    selecionar("#duracao-normal").required = true;
+    selecionar("#duracao-minima").required = true;
+    selecionar("#horario-preferido").required = true;
+    selecionar("#horario-inicio").required = false;
+    selecionar("#horario-fim").required = false;
+  } else {
+    selecionar("#observacao").value = habito ? habito.observacao || "" : "";
+    selecionar("#horario-inicio").value = habito ? habito.horarioInicio || "09:00" : "09:00";
+    selecionar("#horario-fim").value = habito ? habito.horarioFim || "10:00" : "10:00";
+    selecionar("#horario-inicio").required = true;
+    selecionar("#horario-fim").required = true;
+    selecionar("#duracao-normal").required = false;
+    selecionar("#duracao-minima").required = false;
+    diasSelecionados = habito && habito.diasSemana
+      ? habito.diasSemana.split(",").map(function (dia) { return Number(dia); })
+      : [];
+    renderizarDias();
   }
-
-  if (!atual) {
-    if ($("fim")) $("fim").classList.remove("hide");
-  }
-  if (habitos.length === 0) {
-    if ($("fim")) {
-      $("fim").replaceChildren();
-      const titulo = document.createElement("h2");
-      titulo.textContent = "Nenhum hábito cadastrado";
-      const texto = document.createElement("p");
-      texto.className = "mut";
-      texto.textContent = "Use o botão + para criar o primeiro hábito.";
-      $("fim").appendChild(titulo);
-      $("fim").appendChild(texto);
-      $("fim").classList.remove("hide");
-    }
-  }
+  selecionar("#nome").focus();
 }
 
-async function concluirMissaoAtual() {
-  const atual = missoesHoje.find((missao) => missao.status === "PENDENTE");
-  if (!atual) return;
-  try {
-    await apiFetch("PATCH", "/missoes/" + atual.id, { status: "CONCLUIDA" });
-    await carregarMissoesHoje();
-  } catch (erro) {
-    mostrarErroApi(erro);
-  }
+function tituloTipo(tipo) {
+  if (tipo === "FIXO") return "Novo bloco fixo";
+  if (tipo === "ESSENCIAL") return "Novo bloco essencial";
+  return "Novo hábito";
 }
 
-async function pularMissaoAtual() {
-  const atual = missoesHoje.find((missao) => missao.status === "PENDENTE");
-  if (!atual) return;
-  try {
-    await apiFetch("PATCH", "/missoes/" + atual.id, { status: "PULADA" });
-    await carregarMissoesHoje();
-  } catch (erro) {
-    mostrarErroApi(erro);
-  }
+function textoBotaoSalvar(tipo) {
+  if (tipo === "FIXO") return "Salvar bloco fixo";
+  if (tipo === "ESSENCIAL") return "Salvar essencial";
+  return "Criar hábito";
 }
 
-function confirmarHoras() {
-  const extras = Number($("hx") ? $("hx").value : 0);
-  horasExtras += extras;
-  atualizarTempoLivre();
-  mostrarAviso("Ajustado", "O trabalho agora ocupa mais " + extras + "h. Suas missões foram reorganizadas.");
+function limparErros() {
+  document.querySelectorAll("[data-error]").forEach(function (campo) {
+    limpar(campo);
+  });
 }
 
-function criarItemMissao(missao, permitirExcluir) {
-  const item = document.createElement("div");
-  item.className = "item";
-
-  const ponto = document.createElement("span");
-  ponto.className = "dot";
-
-  const conteudo = document.createElement("div");
-  conteudo.style.flex = "1";
-
-  const nome = document.createElement("b");
-  nome.textContent = missao.habito ? missao.habito.nome : "Hábito";
-  if (missao.status === "CONCLUIDA") {
-    nome.style.textDecoration = "line-through";
-    nome.style.color = "var(--soft)";
-  }
-
-  const detalhe = document.createElement("div");
-  detalhe.className = "mut";
-  const horario = missao.habito ? missao.habito.horarioPreferido : "09:00";
-  const duracao = missao.habito ? missao.habito.duracaoNormal : 30;
-  detalhe.textContent = horario + " · " + duracao + " min · " + missao.status;
-
-  conteudo.appendChild(nome);
-  conteudo.appendChild(detalhe);
-  item.appendChild(ponto);
-  item.appendChild(conteudo);
-
-  if (permitirExcluir) {
+function renderizarDias() {
+  const lista = selecionar("#dias-semana");
+  limpar(lista);
+  diasSemana.forEach(function (nome, indice) {
     const botao = document.createElement("button");
     botao.type = "button";
-    botao.className = "btn sec sm";
-    botao.textContent = "Excluir";
-    botao.addEventListener("click", async function () {
-      try {
-        await apiFetch("DELETE", "/missoes/" + missao.id);
-        await carregarMissoesDia();
-        await renderMetasSemana();
-      } catch (erro) {
-        mostrarErroApi(erro);
+    botao.className = "dia-semana";
+    botao.textContent = nome;
+    botao.setAttribute("aria-label", ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"][indice]);
+    if (diasSelecionados.includes(indice)) botao.classList.add("on");
+    botao.addEventListener("click", function () {
+      if (diasSelecionados.includes(indice)) {
+        diasSelecionados = diasSelecionados.filter(function (dia) { return dia !== indice; });
+        botao.classList.remove("on");
+      } else {
+        diasSelecionados.push(indice);
+        botao.classList.add("on");
       }
     });
-    item.appendChild(botao);
-  }
-
-  return item;
+    lista.appendChild(botao);
+  });
 }
 
-function abrirFormulario(tipo, habito) {
-  tipoCadastroAtual = tipo;
-  habitoEditandoId = habito ? habito.id : null;
-  if ($("ft")) $("ft").textContent = habito ? "Editar hábito" : "Novo " + tipo.toLowerCase();
-  if ($("fn")) $("fn").value = habito ? habito.nome : "";
-  if ($("f-ini")) $("f-ini").value = habito ? habito.horarioPreferido : "08:00";
-  if ($("f-prio")) $("f-prio").value = habito ? habito.prioridade : "MEDIA";
-  if ($("f-dur")) $("f-dur").value = habito ? habito.duracaoNormal : 60;
-  if ($("f-min")) $("f-min").value = habito ? habito.duracaoMinima : 20;
-  if ($("f-meta")) $("f-meta").value = habito ? habito.tipoMeta : "VEZES";
-  if ($("f-pq")) $("f-pq").value = habito && habito.motivo ? habito.motivo : "";
-  if ($("form-erros")) $("form-erros").replaceChildren();
-  if ($("fv")) $("fv").classList.toggle("hide", tipo !== "Variável");
-  abrirModal("mForm");
-}
-
-async function salvarFormulario() {
-  if (tipoCadastroAtual !== "Variável") {
-    mostrarAviso("Em breve", "Essenciais e fixos ficarão disponíveis em uma próxima versão.");
-    return;
-  }
-
-  const campoNome = $("fn");
-  const nome = campoNome ? campoNome.value.trim() : "";
-  if (!nome) {
-    if (campoNome) campoNome.style.borderColor = "#E0A94A";
-    return;
-  }
-
-  const payload = {
-    nome: nome,
-    motivo: $("f-pq") ? $("f-pq").value.trim() : "",
-    prioridade: $("f-prio") ? $("f-prio").value : "MEDIA",
-    duracaoNormal: Number($("f-dur") ? $("f-dur").value : 30),
-    duracaoMinima: Number($("f-min") ? $("f-min").value : 15),
-    horarioPreferido: $("f-ini") ? $("f-ini").value : "09:00",
-    tipoMeta: $("f-meta") ? $("f-meta").value : "VEZES",
-  };
-  if (habitoEditandoId) {
-    const habitoAtual = habitos.find((habito) => habito.id === habitoEditandoId);
-    payload.valorMeta = habitoAtual ? Number(habitoAtual.valorMeta) : 3;
-  } else {
-    payload.valorMeta = payload.tipoMeta === "TEMPO" ? 5 : 3;
-  }
-
+async function editarAtividade(id) {
   try {
-    let habitoCriado = null;
-    const estavaEditando = Boolean(habitoEditandoId);
-    if (habitoEditandoId) {
-      await apiFetch("PUT", "/habitos/" + habitoEditandoId, payload);
+    const habito = await apiFetch("GET", "/habitos/" + id);
+    mostrarFormulario(habito.tipoBloco || "VARIAVEL", habito);
+  } catch (erro) {
+    mostrarMensagem(erro.message, true);
+  }
+}
+
+function duracaoEmMinutos(inicio, fim) {
+  const partesInicio = inicio.split(":");
+  const partesFim = fim.split(":");
+  const minutosInicio = Number(partesInicio[0]) * 60 + Number(partesInicio[1]);
+  const minutosFim = Number(partesFim[0]) * 60 + Number(partesFim[1]);
+  return minutosFim - minutosInicio;
+}
+
+function dadosAtividade() {
+  const nome = selecionar("#nome").value.trim();
+  if (tipoFormulario === "VARIAVEL") {
+    return {
+      nome: nome,
+      tipoBloco: tipoFormulario,
+      motivo: selecionar("#motivo").value.trim(),
+      prioridade: selecionar("#prioridade").value,
+      duracaoNormal: Number(selecionar("#duracao-normal").value),
+      duracaoMinima: Number(selecionar("#duracao-minima").value),
+      horarioPreferido: selecionar("#horario-preferido").value,
+      tipoMeta: selecionar("#tipo-meta").value,
+      valorMeta: Number(selecionar("#valor-meta").value),
+    };
+  }
+
+  const inicio = selecionar("#horario-inicio").value;
+  const fim = selecionar("#horario-fim").value;
+  const duracao = duracaoEmMinutos(inicio, fim);
+  return {
+    nome: nome,
+    tipoBloco: tipoFormulario,
+    diasSemana: diasSelecionados.join(","),
+    horarioInicio: inicio,
+    horarioFim: fim,
+    horarioPreferido: inicio,
+    observacao: tipoFormulario === "FIXO" ? selecionar("#observacao").value.trim() : "",
+    prioridade: "MEDIA",
+    duracaoNormal: duracao,
+    duracaoMinima: duracao,
+    tipoMeta: "VEZES",
+    valorMeta: 1,
+  };
+}
+
+function validarFormulario() {
+  limparErros();
+  if (tipoFormulario !== "VARIAVEL" && diasSelecionados.length === 0) {
+    selecionar('[data-error="diasSemana"]').textContent = "Escolha pelo menos um dia.";
+    return false;
+  }
+  if (tipoFormulario !== "VARIAVEL" &&
+      selecionar("#horario-fim").value <= selecionar("#horario-inicio").value) {
+    selecionar('[data-error="horarioFim"]').textContent = "O horário final precisa ser posterior ao início.";
+    return false;
+  }
+  if (tipoFormulario === "VARIAVEL" &&
+      Number(selecionar("#duracao-minima").value) > Number(selecionar("#duracao-normal").value)) {
+    selecionar('[data-error="duracaoMinima"]').textContent = "Não pode superar a duração normal.";
+    return false;
+  }
+  return true;
+}
+
+function deveCriarMissaoHoje(dados) {
+  if (tipoFormulario === "VARIAVEL") return true;
+  return diasSelecionados.includes(new Date().getDay());
+}
+
+async function salvarAtividade(evento) {
+  evento.preventDefault();
+  limparMensagem();
+  if (!validarFormulario()) return;
+
+  const dados = dadosAtividade();
+  const editando = habitoEditando !== null;
+  try {
+    let salvo;
+    if (editando) {
+      salvo = await apiFetch("PUT", "/habitos/" + habitoEditando.id, dados);
     } else {
-      habitoCriado = await apiFetch("POST", "/habitos", payload);
-      if (habitoCriado && habitoCriado.id) {
+      salvo = await apiFetch("POST", "/habitos", dados);
+      if (deveCriarMissaoHoje(dados)) {
         await apiFetch("POST", "/missoes", {
           data: dataLocal(new Date()),
-          habitoId: habitoCriado.id,
+          habitoId: salvo.id,
         });
       }
     }
 
-    await carregarHabitos();
-    await carregarMissoesHoje();
-    await renderMetasSemana();
-    habitoEditandoId = null;
-    mostrarAviso("Salvo", estavaEditando ? "O hábito foi atualizado." : "O hábito e a missão de hoje foram criados.");
+    await carregarDados();
+    if (editando) {
+      mostrarAviso("Alterações salvas", nomeTipo(tipoFormulario) + " atualizado.", "porque");
+    } else {
+      const titulo = tipoFormulario === "FIXO" ? "Bloco fixo salvo" :
+        tipoFormulario === "ESSENCIAL" ? "Essencial salvo" : "Hábito criado";
+      let resumo = dados.nome;
+      if (tipoFormulario === "VARIAVEL") {
+        resumo += " · Meta semanal: " + dados.valorMeta +
+          (dados.tipoMeta === "TEMPO" ? " minutos" : " vezes");
+      } else {
+        resumo += " · " + dados.horarioInicio + " às " + dados.horarioFim;
+      }
+      mostrarAviso(titulo, resumo, "hoje");
+    }
   } catch (erro) {
-    mostrarErrosFormulario(erro);
+    exibirErrosFormulario(erro);
   }
 }
 
-function pedirExclusaoHabito(habito) {
-  habitoExcluindoId = habito.id;
-  abrirModal("mExc");
+function pedirExclusao(tipo, id, nome, tipoBloco) {
+  exclusao = { tipo: tipo, id: id };
+  selecionar("#confirmacao-titulo").textContent =
+    tipo === "missao"
+      ? "Excluir missão?"
+      : tipoBloco === "VARIAVEL"
+        ? "Excluir hábito?"
+        : "Excluir bloco?";
+  selecionar("#confirmacao-texto").textContent =
+    "Tem certeza que deseja excluir " + nome + "?";
+  abrirModal("modal-confirmacao");
 }
 
 async function confirmarExclusao() {
-  if (!habitoExcluindoId) {
-    mostrarAviso("Excluído", "Nenhum hábito foi selecionado.");
-    return;
-  }
+  if (!exclusao) return;
   try {
-    await apiFetch("DELETE", "/habitos/" + habitoExcluindoId);
-    habitoExcluindoId = null;
-    await carregarHabitos();
-    await carregarMissoesHoje();
-    await renderMetasSemana();
-    mostrarAviso("Excluído", "O hábito foi removido do banco.");
+    if (exclusao.tipo === "missao") {
+      await apiFetch("DELETE", "/missoes/" + exclusao.id);
+    } else {
+      await apiFetch("DELETE", "/habitos/" + exclusao.id);
+    }
+    fecharModal("modal-confirmacao");
+    fecharModal("modal-detalhe");
+    await carregarDados();
+    if (exclusao.tipo === "missao") {
+      mostrarMensagem("Missão excluída.");
+      mostrarTela("todas");
+    } else {
+      habitoEditando = null;
+      mostrarTela("porque");
+      mostrarMensagem("Atividade excluída.");
+    }
+    exclusao = null;
   } catch (erro) {
-    habitoExcluindoId = null;
-    mostrarErroApi(erro);
+    mostrarMensagem(erro.message, true);
   }
 }
 
-function renderTodasTelas() {
-  renderHoje();
-  renderPorques();
-  renderSemana();
-  renderListaTodas();
-  renderMetasSemana();
-  preencherSelectSemana();
-}
-
-function renderPorques() {
-  const container = $("pq");
-  if (!container) return;
-  container.replaceChildren();
-
-  if (habitos.length === 0) {
-    const vazio = document.createElement("p");
-    vazio.className = "mut";
-    vazio.textContent = "Nenhum hábito cadastrado.";
-    container.appendChild(vazio);
-    return;
-  }
-
-  habitos.forEach((habito) => {
-    const card = document.createElement("div");
-    card.className = "card";
-
-    const titulo = document.createElement("h3");
-    titulo.style.color = "var(--ac)";
-    titulo.textContent = habito.nome;
-
-    const motivo = document.createElement("p");
-    motivo.style.marginTop = "6px";
-    motivo.textContent = habito.motivo || "Nenhum motivo informado.";
-
-    card.appendChild(titulo);
-    card.appendChild(motivo);
-    container.appendChild(card);
-  });
-}
-
-function dataDoDia(dia) {
-  const agora = new Date();
-  const ano = agora.getFullYear();
-  const mes = agora.getMonth();
-  return dataLocal(new Date(ano, mes, dia));
-}
-
-async function carregarMissoesDia() {
+async function atualizarStatus(id, status) {
   try {
-    const lista = await apiFetch("GET", "/missoes?data=" + dataDoDia(diaSelecionado));
-    missoesDia = Array.isArray(lista) ? lista : [];
+    await apiFetch("PATCH", "/missoes/" + id, { status: status });
+    fecharModal("modal-detalhe");
+    await carregarDados();
+    mostrarMensagem(status === "CONCLUIDA" ? "Missão concluída." : "Missão pulada.");
   } catch (erro) {
-    missoesDia = [];
-    mostrarErroApi(erro);
-  }
-
-  const container = $("slist");
-  if (!container) return;
-  container.replaceChildren();
-
-  if (missoesDia.length === 0) {
-    const vazio = document.createElement("p");
-    vazio.className = "mut";
-    vazio.textContent = "Nenhuma missão neste dia.";
-    container.appendChild(vazio);
-    return;
-  }
-
-  missoesDia.forEach((missao) => {
-    container.appendChild(criarItemMissao(missao, true));
-  });
-}
-
-function preencherSelectSemana() {
-  const select = $("s-habito");
-  if (!select) return;
-  select.replaceChildren();
-
-  if (habitos.length === 0) {
-    const opcao = document.createElement("option");
-    opcao.textContent = "Cadastre um hábito primeiro";
-    opcao.value = "";
-    select.appendChild(opcao);
-    return;
-  }
-
-  habitos.forEach((habito) => {
-    const opcao = document.createElement("option");
-    opcao.value = String(habito.id);
-    opcao.textContent = habito.nome;
-    select.appendChild(opcao);
-  });
-}
-
-async function adicionarMissaoSelecionada() {
-  const select = $("s-habito");
-  if (!select || !select.value) {
-    mostrarAviso("Cadastro necessário", "Crie um hábito antes de adicionar uma missão.");
-    return;
-  }
-
-  try {
-    await apiFetch("POST", "/missoes", {
-      data: dataDoDia(diaSelecionado),
-      habitoId: Number(select.value),
-    });
-    await carregarMissoesDia();
-    await renderMetasSemana();
-  } catch (erro) {
-    mostrarErroApi(erro);
+    mostrarMensagem(erro.message, true);
   }
 }
 
-function renderSemana() {
-  if (!$("cal")) return;
-  const agora = new Date();
-  const ano = agora.getFullYear();
-  const mes = agora.getMonth();
-  const primeiroDia = new Date(ano, mes, 1).getDay();
-  const totalDias = new Date(ano, mes + 1, 0).getDate();
-  const calendario = $("cal");
-  calendario.replaceChildren();
+async function excluirMissaoDetalhe() {
+  if (!missaoDetalhe) return;
+  pedirExclusao("missao", missaoDetalhe.id, missaoDetalhe.habito.nome);
+  fecharModal("modal-detalhe");
+}
 
-  diasSemana.forEach((dia) => {
-    const texto = document.createElement("span");
-    texto.className = "h";
-    texto.textContent = dia;
-    calendario.appendChild(texto);
+function renderizarCalendario() {
+  const calendario = selecionar("#calendario");
+  limpar(calendario);
+  const dias = ["D", "S", "T", "Q", "Q", "S", "S"];
+  dias.forEach(function (dia) {
+    const celula = document.createElement("span");
+    celula.textContent = dia;
+    calendario.appendChild(celula);
   });
 
-  for (let i = 0; i < primeiroDia; i += 1) {
+  const ano = mesAtual.getFullYear();
+  const mes = mesAtual.getMonth();
+  const inicio = new Date(ano, mes, 1).getDay();
+  const total = new Date(ano, mes + 1, 0).getDate();
+  selecionar("#mes-titulo").textContent = mesAtual.toLocaleDateString("pt-BR", {
+    month: "long",
+    year: "numeric",
+  });
+
+  for (let espaco = 0; espaco < inicio; espaco += 1) {
     calendario.appendChild(document.createElement("span"));
   }
 
-  for (let dia = 1; dia <= totalDias; dia += 1) {
-    const celula = document.createElement("span");
-    celula.className = "d";
-    celula.dataset.dia = String(dia);
-    celula.textContent = String(dia);
-    if (dia === diaSelecionado) celula.classList.add("sel");
-    if (dia % 2 === 1) celula.classList.add("m");
-    celula.addEventListener("click", function () {
-      diaSelecionado = Number(celula.dataset.dia);
-      renderSemana();
+  for (let numero = 1; numero <= total; numero += 1) {
+    const data = new Date(ano, mes, numero);
+    const chave = dataLocal(data);
+    const botao = document.createElement("button");
+    botao.type = "button";
+    botao.textContent = String(numero);
+    if (chave === dataLocal(new Date())) botao.classList.add("hoje");
+    if (chave === dataSelecionada) botao.classList.add("selecionado");
+    if (missoes.some(function (missao) { return missao.data === chave; })) {
+      botao.classList.add("tem-missao");
+    }
+    botao.addEventListener("click", async function () {
+      dataSelecionada = chave;
+      selecionar("#data-selecionada-titulo").textContent = data.toLocaleDateString("pt-BR", {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+      });
+      try {
+        missoesDoDia = await apiFetch("GET", "/missoes?data=" + dataSelecionada);
+        atualizarTelas();
+      } catch (erro) {
+        mostrarMensagem(erro.message, true);
+      }
     });
-    calendario.appendChild(celula);
+    calendario.appendChild(botao);
   }
-
-  if ($("sdt")) $("sdt").textContent = "Dia " + diaSelecionado;
-  preencherSelectSemana();
-  carregarMissoesDia();
 }
 
-async function renderMetasSemana() {
-  const container = $("metas");
-  if (!container) return;
-  container.replaceChildren();
-
-  if (habitos.length === 0) {
-    const vazio = document.createElement("p");
-    vazio.className = "mut";
-    vazio.textContent = "Nenhuma meta cadastrada.";
-    container.appendChild(vazio);
-    return;
-  }
-
-  const hoje = new Date();
-  const inicio = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
-  inicio.setDate(inicio.getDate() - inicio.getDay());
-  const missoesSemana = [];
-
-  try {
-    for (let i = 0; i < 7; i += 1) {
-      const dia = new Date(inicio);
-      dia.setDate(inicio.getDate() + i);
-      const lista = await apiFetch("GET", "/missoes?data=" + dataLocal(dia));
-      if (Array.isArray(lista)) missoesSemana.push(...lista);
-    }
-  } catch (erro) {
-    mostrarErroApi(erro);
-    return;
-  }
-
-  habitos.forEach((habito) => {
-    const concluidas = missoesSemana.filter((missao) => {
-      return missao.status === "CONCLUIDA" && missao.habitoId === habito.id;
+function renderizarMissoesDoDia() {
+  const lista = selecionar("#lista-dia");
+  limpar(lista);
+  selecionar("#data-selecionada-titulo").textContent =
+    new Date(dataSelecionada + "T12:00:00").toLocaleDateString("pt-BR", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
     });
 
-    // VEZES conta missões concluídas; TEMPO soma minutos da duração normal concluída.
-    let atual = 0;
+  if (missoesDoDia.length === 0) {
+    const vazio = document.createElement("p");
+    vazio.className = "muted";
+    vazio.textContent = "Nenhuma missão nesta data.";
+    lista.appendChild(vazio);
+    return;
+  }
+  missoesDoDia.forEach(function (missao) {
+    lista.appendChild(criarLinhaMissao(missao));
+  });
+}
+
+function preencherHabitosMissao() {
+  const campo = selecionar("#habito-missao");
+  limpar(campo);
+  habitos.forEach(function (habito) {
+    const opcao = document.createElement("option");
+    opcao.value = String(habito.id);
+    opcao.textContent = habito.nome + " · " + nomeTipo(habito.tipoBloco);
+    campo.appendChild(opcao);
+  });
+  selecionar("#form-missao").classList.toggle("hide", habitos.length === 0);
+  selecionar("#aviso-sem-habitos-missao").classList.toggle("hide", habitos.length > 0);
+}
+
+async function criarMissao(evento) {
+  evento.preventDefault();
+  if (habitos.length === 0) {
+    mostrarMensagem("Crie um hábito ou bloco antes de adicionar uma missão.", true);
+    return;
+  }
+  try {
+    await apiFetch("POST", "/missoes", {
+      data: dataSelecionada,
+      habitoId: Number(selecionar("#habito-missao").value),
+    });
+    await carregarDados();
+    mostrarMensagem("Missão adicionada.");
+  } catch (erro) {
+    mostrarMensagem(erro.message, true);
+  }
+}
+
+function semanaAtual() {
+  const hoje = new Date();
+  const inicio = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
+  inicio.setDate(inicio.getDate() - ((inicio.getDay() + 6) % 7));
+  const fim = new Date(inicio);
+  fim.setDate(fim.getDate() + 7);
+  return { inicio: dataLocal(inicio), fim: dataLocal(fim) };
+}
+
+function renderizarObjetivos() {
+  const lista = selecionar("#objetivos-semana");
+  limpar(lista);
+  const semana = semanaAtual();
+  const habitosVariaveis = habitos.filter(function (habito) {
+    return habito.tipoBloco === "VARIAVEL";
+  });
+
+  if (habitosVariaveis.length === 0) {
+    const vazio = document.createElement("p");
+    vazio.className = "muted";
+    vazio.textContent = "Cadastre hábitos para acompanhar suas metas.";
+    lista.appendChild(vazio);
+    return;
+  }
+
+  habitosVariaveis.forEach(function (habito) {
+    const concluidas = missoes.filter(function (missao) {
+      return missao.habitoId === habito.id &&
+        missao.status === "CONCLUIDA" &&
+        missao.data >= semana.inicio &&
+        missao.data < semana.fim;
+    });
+
+    // Metas de tempo são somadas em minutos, usando a duração normal do hábito.
+    let atual = concluidas.length;
     if (habito.tipoMeta === "TEMPO") {
-      atual = concluidas.reduce((total, missao) => {
-        return total + Number(missao.habito ? missao.habito.duracaoNormal : 0);
+      atual = concluidas.reduce(function (total, missao) {
+        return total + Number(missao.habito.duracaoNormal);
       }, 0);
-    } else {
-      atual = concluidas.length;
     }
-
     const alvo = Number(habito.valorMeta);
-    const pct = alvo > 0 ? Math.round((atual / alvo) * 100) : 0;
-    const linha = document.createElement("div");
-    linha.style.marginTop = "14px";
+    const percentual = alvo > 0 ? Math.min(100, Math.round((atual / alvo) * 100)) : 0;
+    const item = document.createElement("div");
+    item.className = "objetivo";
 
-    const cabecalho = document.createElement("div");
-    cabecalho.className = "row";
-    const titulo = document.createElement("span");
-    titulo.textContent = habito.nome;
+    const linha = document.createElement("div");
+    linha.className = "row";
+    const nome = document.createElement("span");
+    nome.textContent = habito.nome;
     const progresso = document.createElement("span");
-    progresso.className = "mut";
-    progresso.textContent = atual + " de " + alvo + " · " + pct + "%";
-    cabecalho.appendChild(titulo);
-    cabecalho.appendChild(progresso);
+    progresso.className = "muted";
+    progresso.textContent = atual + " de " + alvo + (habito.tipoMeta === "TEMPO" ? " min" : " vezes");
+    linha.appendChild(nome);
+    linha.appendChild(progresso);
 
     const barra = document.createElement("div");
     barra.className = "bar";
-    const preenchimento = document.createElement("i");
-    preenchimento.style.width = Math.min(100, pct) + "%";
+    const preenchimento = document.createElement("div");
+    preenchimento.style.width = percentual + "%";
     barra.appendChild(preenchimento);
+    item.appendChild(linha);
+    item.appendChild(barra);
+    lista.appendChild(item);
+  });
+}
 
-    linha.appendChild(cabecalho);
+function renderizarPorques() {
+  const lista = selecionar("#lista-porques");
+  limpar(lista);
+  if (habitos.length === 0) {
+    const estado = document.createElement("div");
+    estado.className = "card";
+    const texto = document.createElement("p");
+    texto.className = "muted";
+    texto.textContent = "Ainda não há hábitos ou blocos.";
+    const botao = criarBotao("Adicionar atividade", "btn", mostrarOpcoesAdicionar);
+    estado.appendChild(texto);
+    estado.appendChild(botao);
+    lista.appendChild(estado);
+    return;
+  }
+
+  habitos.forEach(function (habito) {
+    const card = document.createElement("article");
+    card.className = "card";
+    const titulo = document.createElement("h2");
+    titulo.textContent = habito.nome;
+    const motivo = document.createElement("p");
+    motivo.className = "muted";
+    motivo.textContent = habito.motivo || habito.observacao || "Sem motivo informado.";
+    const botao = criarBotao("Editar", "btn sec", function () {
+      editarAtividade(habito.id);
+    });
+    card.appendChild(titulo);
+    card.appendChild(motivo);
+    card.appendChild(botao);
+    lista.appendChild(card);
+  });
+}
+
+function renderizarEvolucao() {
+  const grafico = selecionar("#grafico-semanas");
+  limpar(grafico);
+  const hoje = new Date();
+  const inicioSemana = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
+  inicioSemana.setDate(inicioSemana.getDate() - ((inicioSemana.getDay() + 6) % 7));
+  const semanas = [];
+
+  for (let indice = 5; indice >= 0; indice -= 1) {
+    const inicio = new Date(inicioSemana);
+    inicio.setDate(inicio.getDate() - indice * 7);
+    const fim = new Date(inicio);
+    fim.setDate(fim.getDate() + 7);
+    const inicioTexto = dataLocal(inicio);
+    const fimTexto = dataLocal(fim);
+    const total = missoes.filter(function (missao) {
+      return missao.status === "CONCLUIDA" &&
+        missao.data >= inicioTexto &&
+        missao.data < fimTexto;
+    }).length;
+    semanas.push({ nome: "S" + (6 - indice), total: total });
+  }
+
+  const maximo = Math.max(1, ...semanas.map(function (semana) { return semana.total; }));
+  semanas.forEach(function (semana) {
+    const linha = document.createElement("div");
+    linha.className = "grafico-linha";
+    const rotulo = document.createElement("span");
+    rotulo.className = "grafico-label";
+    rotulo.textContent = semana.nome;
+    const barra = document.createElement("div");
+    barra.className = "grafico-barra";
+    const preenchimento = document.createElement("div");
+    preenchimento.style.width = Math.round((semana.total / maximo) * 100) + "%";
+    barra.appendChild(preenchimento);
+    const valor = document.createElement("span");
+    valor.className = "grafico-valor";
+    valor.textContent = String(semana.total);
+    linha.appendChild(rotulo);
     linha.appendChild(barra);
-    container.appendChild(linha);
+    linha.appendChild(valor);
+    grafico.appendChild(linha);
   });
 }
 
-function renderListaHabitos() {
-  const container = $("tl");
-  if (!container) return;
-  container.replaceChildren();
-
-  if (habitos.length === 0) {
-    const vazio = document.createElement("p");
-    vazio.className = "mut";
-    vazio.textContent = "Nenhum hábito cadastrado.";
-    container.appendChild(vazio);
-  }
-
-  habitos.forEach((habito) => {
-    const item = document.createElement("div");
-    item.className = "item";
-    const ponto = document.createElement("span");
-    ponto.className = "dot";
-    const conteudo = document.createElement("div");
-    conteudo.style.flex = "1";
-    const nome = document.createElement("b");
-    nome.textContent = habito.nome;
-    const detalhe = document.createElement("div");
-    detalhe.className = "mut";
-    detalhe.textContent = (habito.horarioPreferido || "09:00") + " · " + (habito.duracaoNormal || 30) + " min";
-    conteudo.appendChild(nome);
-    conteudo.appendChild(detalhe);
-
-    const editar = document.createElement("button");
-    editar.type = "button";
-    editar.className = "btn sec sm";
-    editar.textContent = "Editar";
-    editar.addEventListener("click", function () {
-      abrirFormulario("Variável", habito);
-    });
-
-    const excluir = document.createElement("button");
-    excluir.type = "button";
-    excluir.className = "btn sec sm";
-    excluir.textContent = "Excluir";
-    excluir.addEventListener("click", function () {
-      pedirExclusaoHabito(habito);
-    });
-
-    item.appendChild(ponto);
-    item.appendChild(conteudo);
-    item.appendChild(editar);
-    item.appendChild(excluir);
-    container.appendChild(item);
-
-    missoesHoje.forEach((missao) => {
-      if (missao.habitoId === habito.id) {
-        container.appendChild(criarItemMissao(missao, false));
-      }
-    });
-  });
+function criarBotao(texto, classe, acao) {
+  const botao = document.createElement("button");
+  botao.type = "button";
+  botao.className = classe;
+  botao.textContent = texto;
+  botao.addEventListener("click", acao);
+  return botao;
 }
 
-// A lista de hoje combina hábitos reais e missões reais.
-function renderListaTodas() {
-  const container = $("tl");
-  if (!container) return;
-  container.replaceChildren();
-
-  if (habitos.length === 0) {
-    const vazio = document.createElement("p");
-    vazio.className = "mut";
-    vazio.textContent = "Nenhum hábito cadastrado.";
-    container.appendChild(vazio);
-  }
-
-  if (missoesHoje.length === 0 && habitos.length > 0) {
-    const vazio = document.createElement("p");
-    vazio.className = "mut";
-    vazio.textContent = "Não há missões cadastradas para hoje.";
-    container.appendChild(vazio);
-  }
-
-  missoesHoje.forEach((missao) => {
-    container.appendChild(criarItemMissao(missao, false));
+document.querySelectorAll("[data-page]").forEach(function (botao) {
+  botao.addEventListener("click", function (evento) {
+    evento.preventDefault();
+    mostrarTela(botao.dataset.page);
   });
+});
 
-  habitos.forEach((habito) => {
-    const item = document.createElement("div");
-    item.className = "item";
-    const ponto = document.createElement("span");
-    ponto.className = "dot";
-    const conteudo = document.createElement("div");
-    conteudo.style.flex = "1";
-    const nome = document.createElement("b");
-    nome.textContent = habito.nome;
-    const detalhe = document.createElement("div");
-    detalhe.className = "mut";
-    const existente = missoesHoje.some((missao) => missao.habitoId === habito.id);
-    detalhe.textContent = existente ? "Hábito e missão do dia" : "Hábito sem missão hoje";
-    conteudo.appendChild(nome);
-    conteudo.appendChild(detalhe);
-    item.appendChild(ponto);
-    item.appendChild(conteudo);
-
-    const editar = document.createElement("button");
-    editar.type = "button";
-    editar.className = "btn sec sm";
-    editar.textContent = "Editar";
-    editar.addEventListener("click", function () {
-      abrirFormulario("Variável", habito);
+document.querySelectorAll("[data-filter]").forEach(function (botao) {
+  botao.addEventListener("click", function () {
+    filtroAtual = botao.dataset.filter;
+    document.querySelectorAll("[data-filter]").forEach(function (chip) {
+      chip.classList.toggle("on", chip === botao);
     });
-    item.appendChild(editar);
-
-    const excluir = document.createElement("button");
-    excluir.type = "button";
-    excluir.className = "btn sec sm";
-    excluir.textContent = "Excluir";
-    excluir.addEventListener("click", function () {
-      pedirExclusaoHabito(habito);
-    });
-    item.appendChild(excluir);
-    container.appendChild(item);
-  });
-}
-
-function responderIa(aprovou) {
-  if (!$("ia")) return;
-  $("ia").replaceChildren();
-  const tag = document.createElement("span");
-  tag.className = "tag";
-  tag.textContent = aprovou ? "Ajuste aprovado" : "Sem mudanças";
-  const texto = document.createElement("p");
-  texto.style.marginTop = "10px";
-  texto.textContent = aprovou
-    ? "Este protótipo visual não grava alterações."
-    : "Tudo bem, nada foi alterado.";
-  $("ia").appendChild(tag);
-  $("ia").appendChild(texto);
-}
-
-$("btn-entrar")?.addEventListener("click", entrarNoApp);
-$("btn-google")?.addEventListener("click", entrarNoApp);
-$("btn-sair")?.addEventListener("click", sairDoApp);
-$("al")?.addEventListener("click", function (evento) {
-  evento.preventDefault();
-  modoAuth = modoAuth === "login" ? "novo" : "login";
-  if ($("at")) $("at").textContent = modoAuth === "login" ? "Entrar" : "Criar conta";
-  if ($("al")) $("al").textContent = modoAuth === "login" ? "Criar conta" : "Já tenho conta";
-});
-
-document.querySelectorAll(".tab").forEach((aba) => {
-  aba.addEventListener("click", function () {
-    irParaPagina(aba.dataset.p);
+    renderizarHoje();
   });
 });
 
-$("btn-abrir-mais")?.addEventListener("click", function () {
-  abrirModal("mMais");
-});
-$("btn-concluir")?.addEventListener("click", concluirMissaoAtual);
-$("btn-pular")?.addEventListener("click", pularMissaoAtual);
-$("btn-ver-todas")?.addEventListener("click", function () {
-  abrirModal("mTodas");
-});
-$("btn-add-horas")?.addEventListener("click", function () {
-  abrirModal("mHoras");
-});
-$("btn-confirmar-horas")?.addEventListener("click", confirmarHoras);
-$("btn-salvar-form")?.addEventListener("click", salvarFormulario);
-$("btn-confirmar-exc")?.addEventListener("click", confirmarExclusao);
-$("btn-adicionar-missao")?.addEventListener("click", adicionarMissaoSelecionada);
-$("btn-ia-recusar")?.addEventListener("click", function () {
-  responderIa(false);
-});
-$("btn-ia-aprovar")?.addEventListener("click", function () {
-  responderIa(true);
+selecionar("#btn-adicionar").addEventListener("click", mostrarOpcoesAdicionar);
+selecionar("#btn-adicionar-sem-missoes").addEventListener("click", mostrarOpcoesAdicionar);
+selecionar("#btn-ver-todas").addEventListener("click", function () {
+  mostrarTela("todas");
 });
 
-document.querySelectorAll("#mMais .opt").forEach((opcao) => {
-  opcao.addEventListener("click", function () {
-    if (opcao.dataset.tipo !== "Variável") {
-      mostrarAviso("Em breve", "Essenciais e fixos ficarão disponíveis em uma próxima versão.");
-      return;
-    }
-    abrirFormulario("Variável");
+document.querySelectorAll("[data-create]").forEach(function (botao) {
+  botao.addEventListener("click", function () {
+    fecharModal("modal-adicionar");
+    diasSelecionados = [];
+    mostrarFormulario(botao.dataset.create);
   });
 });
 
-document.querySelectorAll(".btn-fechar").forEach((botao) => {
-  botao.addEventListener("click", fecharModais);
+document.querySelectorAll("[data-close]").forEach(function (botao) {
+  botao.addEventListener("click", function () {
+    fecharModal(botao.dataset.close);
+  });
 });
 
-document.querySelectorAll(".modal").forEach((modal) => {
+document.querySelectorAll(".modal").forEach(function (modal) {
   modal.addEventListener("click", function (evento) {
-    if (evento.target === modal) fecharModais();
+    if (evento.target === modal) fecharModal(modal.id);
   });
+});
+
+selecionar("#form-atividade").addEventListener("submit", salvarAtividade);
+selecionar("#form-missao").addEventListener("submit", criarMissao);
+selecionar("#tipo-meta").addEventListener("change", atualizarRotuloMeta);
+selecionar("#btn-excluir-atividade").addEventListener("click", function () {
+  if (habitoEditando) {
+    pedirExclusao("atividade", habitoEditando.id, habitoEditando.nome, habitoEditando.tipoBloco);
+  }
+});
+selecionar("#btn-excluir-missao").addEventListener("click", excluirMissaoDetalhe);
+selecionar("#btn-cancelar-confirmacao").addEventListener("click", function () {
+  exclusao = null;
+  fecharModal("modal-confirmacao");
+});
+selecionar("#btn-confirmar-exclusao").addEventListener("click", confirmarExclusao);
+selecionar("#btn-voltar-hoje").addEventListener("click", function () {
+  fecharModal("modal-aviso");
+  mostrarTela(selecionar("#btn-voltar-hoje").dataset.page || "hoje");
+});
+selecionar("#mes-anterior").addEventListener("click", function () {
+  mesAtual = new Date(mesAtual.getFullYear(), mesAtual.getMonth() - 1, 1);
+  renderizarCalendario();
+});
+selecionar("#mes-proximo").addEventListener("click", function () {
+  mesAtual = new Date(mesAtual.getFullYear(), mesAtual.getMonth() + 1, 1);
+  renderizarCalendario();
+});
+
+dataSelecionada = dataLocal(new Date());
+selecionar("#data-selecionada-titulo").textContent = new Date().toLocaleDateString("pt-BR");
+renderizarDias();
+carregarDados().catch(function (erro) {
+  mostrarMensagem(erro.message, true);
 });

@@ -150,6 +150,11 @@ Vela/
 | horarioPreferido: texto      |
 | tipoMeta: enum               |
 | valorMeta: inteiro           |
+| tipoBloco: enum               |
+| diasSemana: texto, opcional   |
+| horarioInicio: texto, opcional|
+| horarioFim: texto, opcional   |
+| observacao: texto, opcional   |
 +------------------------------+
              |
              | 1
@@ -176,18 +181,19 @@ Um hábito pode ter várias missões. Cada missão pertence a um hábito.
 - Listagem dos hábitos reais do banco
 - Cadastro e edição de hábitos
 - Exclusão de hábitos
-- Criação automática de missão no dia de hoje
+- Tipos de atividade: essencial, fixo e variável
+- Blocos fixos e essenciais com dias da semana e horário
+- Criação automática de missão para hoje quando o dia selecionado corresponde
 - Conclusão e pulada de missão
-- Listagem das missões por data
-- Exclusão de missão pelo calendário
-- Cálculo das metas da semana
-- Tela dos porquês usando o motivo do hábito
+- Calendário mensal para consultar missões por data
+- Inclusão e exclusão de missões
 - Validação visual dos erros 400
 - Mensagem clara quando a API está fora do ar
+- Resumo simples de missões concluídas e puladas
 
 ## Ficou para depois
 
-Essenciais, fixos, login real, evolução com dados reais e sugestões automáticas continuam como protótipo visual. Não são enviados ao banco.
+Login e autenticação não fazem parte deste protótipo. A tela principal abre diretamente para as missões, e os tipos essencial, fixo e variável são salvos no banco junto ao hábito.
 
 ## Autor
 
