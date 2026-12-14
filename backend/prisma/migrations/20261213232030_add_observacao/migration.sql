@@ -1,2 +1,2 @@
 -- AlterTable
-ALTER TABLE `missao` ADD COLUMN `observacao` VARCHAR(191) NULL;
+ALTER TABLE `Missao` ADD COLUMN `observacao` VARCHAR(191) NULL;
